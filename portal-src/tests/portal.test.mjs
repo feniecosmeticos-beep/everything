@@ -274,7 +274,7 @@ test('pedido já confirmado não oferece cancelamento pelo salão',async()=>{
 });
 test('CEP preenche rua, bairro, cidade e UF e salva só os números',async()=>{
  const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
- const urls=[];e.context.AbortController=AbortController;e.context.fetch=async u=>{urls.push(u);return {ok:true,json:async()=>({logradouro:'Rua XV de Novembro',bairro:'Centro',localidade:'Curitiba',uf:'PR'})}};
+ const urls=[];e.context.AbortController=AbortController;e.context.AbortSignal=AbortSignal;e.context.fetch=async u=>{urls.push(u);return {ok:true,json:async()=>({logradouro:'Rua XV de Novembro',bairro:'Centro',localidade:'Curitiba',uf:'PR'})}};
  const fields={};for(const n of ['street','district','city','uf'])fields[n]={name:n,value:'',focus(){this.focused=true},setSelectionRange(){}};
  const status={textContent:''},form={querySelector:s=>s==='[data-cep-status]'?status:fields[s.match(/name="(\w+)"/)?.[1]]};
  const cep={value:'8002031',dataset:{cep:''},closest:()=>form};
@@ -289,7 +289,7 @@ test('CEP preenche rua, bairro, cidade e UF e salva só os números',async()=>{
 });
 test('CEP inexistente avisa e deixa preencher à mão',async()=>{
  const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
- e.context.AbortController=AbortController;e.context.fetch=async()=>({ok:true,json:async()=>({erro:true})});
+ e.context.AbortController=AbortController;e.context.AbortSignal=AbortSignal;e.context.fetch=async()=>({ok:true,json:async()=>({erro:true})});
  const street={value:'',focus(){}},status={textContent:''},form={querySelector:s=>s==='[data-cep-status]'?status:street};
  await e.typed({value:'99999999',dataset:{cep:''},closest:()=>form});
  assert.equal(street.value,'');assert.match(status.textContent,/CEP não encontrado/);
@@ -367,4 +367,11 @@ test('mensagem do WhatsApp usa uma linha por item',async()=>{
  e.context.location.hash='#/cliente/pedidos/FEN-00000077';e.api.render();
  const href=decodeURIComponent((e.root.innerHTML.match(/href="https:\/\/wa\.me\/[^"]*text=([^"]*)"/)||[])[1]||'');
  assert.match(href,/• 2× Produto · 20 Vol \(SKU\) — R\$\s?85,00/);assert.doesNotMatch(href,/Unitário:/);assert.match(href,/confirmar endereço do cadastro/);
+});
+test('campos de endereço e cadastro avisam o navegador para preencher sozinho',async()=>{
+ const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ const b={dataset:{action:'address-open'}};b.closest=sel=>sel==='[data-action]'?b:null;await e.clickAll(b);
+ const html=e.context.document.querySelector('#modal').innerHTML;
+ assert.match(html,/name="street"[^>]*autocomplete="address-line1"/);assert.match(html,/name="city"[^>]*autocomplete="address-level2"/);assert.match(html,/name="cep"[^>]*autocomplete="postal-code"/);
+ e.context.location.hash='#/cliente/produto/p1';e.api.render();assert.match(e.root.innerHTML,/fetchpriority="high"/);assert.doesNotMatch(e.root.innerHTML,/pdp-photo[^>]*>[^<]*<img[^>]*loading="lazy"/);
 });
