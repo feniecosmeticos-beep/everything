@@ -20,6 +20,7 @@ function environment(search='',otpError=null,role='client'){
  const context={window:{PROTOTYPE_SEED:{logo:'logo'},addEventListener(){}},document,location:mockLocation,history:{replaceState(...args){historyCalls.push(args)}},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},createClient:()=>backend,__SUPABASE_URL__:'https://example.supabase.co',__SUPABASE_KEY__:'sb_publishable_test',__AUTH_SITE_URL__:'https://fenie-portal.vercel.app/',URLSearchParams,FormData:class{constructor(f){this.data=f.data}get(k){return this.data[k]}has(k){return k in this.data}},crypto:{randomUUID:()=> 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'},setTimeout:()=>1,clearTimeout(){},navigator:{clipboard:{writeText:async()=>{}}},console};
  vm.runInNewContext(source,context);
  async function ready(){await new Promise(ok=>setImmediate(ok));if(!search.includes('token_hash'))await context.window.testPortal.syncAccount();}
+ async function submitWith(kind,data,query){const form={data,dataset:{form:kind},isConnected:true,querySelector:query,querySelectorAll:()=>[]};await events.submit[0]({target:{closest:()=>form},preventDefault(){}});}
  async function submit(kind,data={},extra={}){
  const errors={hidden:true,textContent:''},form={data,dataset:{form:kind,...extra},isConnected:true,querySelector:()=>errors,querySelectorAll:()=>[]};
  await events.submit[0]({target:{closest:()=>form},preventDefault(){}});return errors;
@@ -31,7 +32,7 @@ function environment(search='',otpError=null,role='client'){
  async function change(target){await events.change[0]({target});}
  async function typed(target){for(const fn of events.input||[])await fn({target});for(let k=0;k<5;k++)await new Promise(ok=>setImmediate(ok));}
  async function clickAll(target){for(const fn of events.click)await fn({target,preventDefault(){}});}
- return {calls,context,rows,ready,submit,click,change,typed,clickAll,root,historyCalls,api:context.window.testPortal};
+ return {calls,context,rows,ready,submit,submitWith,click,change,typed,clickAll,root,historyCalls,api:context.window.testPortal};
 }
 test('login usa Supabase e lê o perfil aprovado do banco',async()=>{
  const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'senha de teste'}, {role:'client'});
@@ -374,4 +375,26 @@ test('campos de endereço e cadastro avisam o navegador para preencher sozinho',
  const html=e.context.document.querySelector('#modal').innerHTML;
  assert.match(html,/name="street"[^>]*autocomplete="address-line1"/);assert.match(html,/name="city"[^>]*autocomplete="address-level2"/);assert.match(html,/name="cep"[^>]*autocomplete="postal-code"/);
  e.context.location.hash='#/cliente/produto/p1';e.api.render();assert.match(e.root.innerHTML,/fetchpriority="high"/);assert.doesNotMatch(e.root.innerHTML,/pdp-photo[^>]*>[^<]*<img[^>]*loading="lazy"/);
+});
+test('busca acha o produto com palavras fora de ordem e sem acento',async()=>{
+ const e=environment();e.rows.fenie_products.push({id:'p9',name:'Máscara Universal Pro Royal Finish Olenka 500g',brand:'OLENKA',size:'500 g',category:'Máscaras',image:'img',active:true,featured:false,variants:[{id:'v9',sku:'OLK-MSK-FNS-500',label:'500 g',price:9900}]});
+ await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ const search=q=>{e.context.location.hash='#/cliente/catalogo';const form={dataset:{form:'catalog-search'},data:{q,brand:'',category:''},querySelector:()=>null};return e.submit('catalog-search',{q,brand:'',category:''});};
+ await search('mascara olenka');assert.match(e.root.innerHTML,/Royal Finish/);
+ await search('royal 500');assert.match(e.root.innerHTML,/Royal Finish/);
+ await search('fns-500');assert.match(e.root.innerHTML,/Royal Finish/);
+ await search('mascara doha');assert.doesNotMatch(e.root.innerHTML,/Royal Finish/);
+});
+test('erro de telefone marca o próprio campo e leva o cursor até ele',async()=>{
+ const e=environment();await e.ready();
+ const made=[];e.context.document.createElement=tag=>{const el={tag,id:'',className:'',textContent:''};made.push(el);return el;};
+ const attrs={},phone={name:'phone',focused:false,setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]},hasAttribute:k=>k in attrs,getAttribute:k=>attrs[k],insertAdjacentElement(pos,el){this.after=el},focus(){this.focused=true}};
+ const top={hidden:true,textContent:''};
+ e.context.__formOverride=s=>s.includes('name="phone"')?phone:top;
+ const err=await e.submitWith('register',{email:'novo@example.invalid',password:'senha de teste',name:'N',salon:'S',phone:'99999'},s=>s.includes('name="phone"')?phone:top);
+ assert.equal(attrs['aria-invalid'],'true');assert.equal(attrs['aria-describedby'],'err-phone');assert.ok(phone.focused);
+ assert.match(made[0].textContent,/WhatsApp completo, com DDD/);assert.equal(made[0].className,'field-error');
+});
+test('tela de carregamento mostra esqueleto dos produtos',async()=>{
+ const e=environment();assert.match(e.root.innerHTML,/skeleton-page/);assert.match(e.root.innerHTML,/sk-card/);assert.match(e.root.innerHTML,/role="status"/);
 });

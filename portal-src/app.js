@@ -161,8 +161,9 @@ function customerHome(){
  return heading('BEM-VINDA À FENIÉ','Olá, '+C(c.name.split(' ')[0])+'.','Seu salão, suas escolhas e seus pedidos em um só lugar.')+waBanner+'<section class="hero-panel"><div><p class="eyebrow">SEU PRÓXIMO CUIDADO</p><h2>Reposição sem<br><em>perder o ritmo.</em></h2><p>Escolha o que faz sentido para a sua rotina. A Fenié cuida dos próximos passos com você.</p><div class="actions"><a class="btn primary" href="#/cliente/catalogo">Montar um novo pedido '+icon('arrow')+'</a>'+(orders[0]?'<button class="btn" data-action="reorder" data-id="'+C(orders[0].id)+'">Repetir último pedido ↻</button>':'')+'</div></div><div class="hero-photo"><img src="'+C(state.products.find(p=>p.id==='OLK-MSK-FNS-500')?.image||seed.logo)+'" alt="Máscara Royal Finish Olenka"></div></section><div class="stats"><div class="stat"><label>Pedidos em andamento</label><span class="value">'+pending+'</span><small>Solicitações registradas</small></div><div class="stat"><label>Seu histórico</label><span class="value">'+orders.length+'</span><small>Pedidos registrados</small></div><div class="stat"><label>Minha reposição</label><span class="value">'+state.saved.length+'</span><small>Produtos salvos</small></div><div class="stat"><label>Seu cadastro</label><span class="value" style="font-size:1.5625rem">Ativo</span><small>'+C(c.salon)+'</small></div></div>'+brandGrid()+'<div class="section-title"><h2>Seus últimos pedidos</h2><a href="#/cliente/pedidos">Ver todos ↗</a></div><section class="card">'+orderRows(orders.slice(0,3))+'</section><div class="section-title"><h2>Para a rotina do salão.</h2><a href="#/cliente/catalogo">Explorar catálogo ↗</a></div><div class="catalog-grid">'+state.products.filter(p=>p.active&&p.featured).slice(0,3).map(productCard).join('')+'</div>';
 }
 function normalize(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function matchesWords(text,query){const hay=normalize(text).replace(/[^a-z0-9]+/g,' ');return normalize(query).split(/[^a-z0-9]+/).filter(Boolean).every(w=>hay.includes(w));}
 function catalogPage(savedOnly=false,publicView=false){
- const products=state.products.filter(p=>p.active&&(!savedOnly||state.saved.includes(p.id))&&(!filters.brand||p.brand===filters.brand)&&(!filters.category||p.category===filters.category)&&(!filters.q||normalize([p.name,p.brand,p.category,p.id,...p.variants.map(v=>v.sku+' '+v.label)].join(' ')).includes(normalize(filters.q))));
+ const products=state.products.filter(p=>p.active&&(!savedOnly||state.saved.includes(p.id))&&(!filters.brand||p.brand===filters.brand)&&(!filters.category||p.category===filters.category)&&(!filters.q||matchesWords([p.name,p.brand,brandName(p.brand),p.category,p.size,p.id,...p.variants.map(v=>v.sku+' '+v.label)].join(' '),filters.q)));
  return heading(savedOnly?'MINHA REPOSIÇÃO':'SELEÇÃO PROFISSIONAL',savedOnly?'Os seus essenciais.':'Escolhas para o seu salão.','Consulte as opções e os preços atuais. Disponibilidade, frete e condições serão confirmados pela equipe.',publicView?'<a class="btn primary" href="#/entrar">Entrar →</a>':'<div class="actions">'+(savedOnly&&products.length?'<button class="btn" data-action="add-saved">Adicionar todos ao pedido +</button>':'')+'<a class="btn primary" href="#/cliente/carrinho">Ver pedido · '+cartCount()+'</a></div>')+(savedOnly?'':brandBanner())+'<form class="filterbar" data-form="catalog-search"><div class="search-wrap">'+icon('search')+'<input class="search-input" type="search" name="q" value="'+C(filters.q)+'" placeholder="Buscar produto, marca ou código" aria-label="Buscar produto, marca ou código"></div><select class="filter-select" name="brand" aria-label="Filtrar por marca"><option value="">Marcas</option>'+[...new Set(state.products.map(p=>p.brand))].map(b=>'<option '+(filters.brand===b?'selected':'')+'>'+C(b)+'</option>').join('')+'</select><input type="hidden" name="category" value="'+C(filters.category)+'"><button class="btn ghost" type="button" data-action="clear-filters">Limpar</button></form>'+categoryChips()+''+(products.length?'<div class="catalog-grid">'+products.slice(((filters.page||1)-1)*24,(filters.page||1)*24).map(productCard).join('')+'</div><div class="actions" style="margin-top:24px"><span>'+products.length+' produtos · página '+(filters.page||1)+' de '+Math.max(1,Math.ceil(products.length/24))+'</span>'+((filters.page||1)>1?'<button class="btn" data-action="catalog-page" data-page="'+((filters.page||1)-1)+'">← Anterior</button>':'')+((filters.page||1)*24<products.length?'<button class="btn" data-action="catalog-page" data-page="'+((filters.page||1)+1)+'">Próxima →</button>':'')+'</div>':'<section class="card empty"><h2>Nenhum produto por aqui.</h2><p>'+(savedOnly?'Toque na estrela de um produto no catálogo para salvar sua reposição.':'Tente outra marca, nome ou código.')+'</p><a class="btn" href="#/cliente/catalogo">Explorar catálogo →</a></section>');
 }
 function itemSnapshot(id,quantity){const m=variant(id);return m?{productId:m.p.id,variantId:id,name:m.p.name,brand:m.p.brand,volume:m.v.label,size:m.p.size,sku:m.v.sku,price:m.v.price,quantity}:null;}
@@ -328,7 +329,13 @@ async function uploadPhoto(file,productId){
  checked(await bucket.upload(path,file,{contentType:file.type,cacheControl:'31536000',upsert:false}));
  return bucket.getPublicUrl(path).data.publicUrl;
 }
-function error(form,text){const el=form.querySelector('[data-form-error]');if(el){el.textContent=text;el.hidden=false;}else toast(text);}
+function fieldError(field,text){const e=new Error(text);e.field=field;return e;}
+function clearFieldError(input){if(!input?.hasAttribute?.('aria-invalid'))return;input.removeAttribute('aria-invalid');const id=input.getAttribute('aria-describedby');if(id&&id.startsWith('err-')){input.removeAttribute('aria-describedby');document.getElementById(id)?.remove();}}
+function error(form,text,fieldName){
+ const input=fieldName&&form.querySelector?.('[name="'+fieldName+'"]');
+ if(input?.insertAdjacentElement&&typeof document.createElement==='function'){clearFieldError(input);const id='err-'+fieldName,msg=document.createElement('p');msg.id=id;msg.className='field-error';msg.textContent=text;input.insertAdjacentElement('afterend',msg);input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',id);input.focus();const top=form.querySelector('[data-form-error]');if(top)top.hidden=true;return;}
+ const el=form.querySelector('[data-form-error]');if(el){el.textContent=text;el.hidden=false;el.scrollIntoView?.({block:'nearest',behavior:'smooth'});}else toast(text);}
+function errorField(e){if(e?.field)return e.field;const t=e?.message||'';if(/already registered|already been registered|already exists/i.test(t))return 'email';if(/invalid login/i.test(t))return 'password';return '';}
 function render(){
  if(emailLink){emailLinkScreen();return;}
  const path=route();if(loading)return;if(modal.open)modal.close();
@@ -392,9 +399,9 @@ document.addEventListener('submit',async event=>{
  if(kind==='first-password'){
   if(!session||!client()?.must_change_password)throw new Error('Entre novamente para atualizar sua senha.');
   const password=String(data.get('password')||''),currentPassword=String(data.get('currentPassword')||'');
-  if(password.length<10)throw new Error('Escolha uma senha com pelo menos 10 caracteres.');
+  if(password.length<10)throw fieldError('password','Escolha uma senha com pelo menos 10 caracteres.');
   if(password!==String(data.get('passwordConfirm')||''))throw new Error('A confirmação não corresponde à nova senha.');
-  if(password===currentPassword)throw new Error('Escolha uma senha diferente da senha inicial.');
+  if(password===currentPassword)throw fieldError('password','Escolha uma senha diferente da senha inicial.');
   const authSession=checked(await backend.auth.getSession());
   const response=await fetch(__SUPABASE_URL__+'/functions/v1/fenie-password-change',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+authSession.session.access_token},body:JSON.stringify({password,currentPassword})});
   const changed=await response.json();if(!response.ok)throw new Error(changed.message||'Não foi possível atualizar sua senha.');
@@ -402,9 +409,9 @@ document.addEventListener('submit',async event=>{
  }
  if(kind==='register'){
   let phone;try{phone=loginCredentials(get('phone'),'x').phone;}catch{}
-  if(!phone)throw new Error('Informe o WhatsApp completo, com DDD. Ex.: (41) 99999-1234.');
+  if(!phone)throw fieldError('phone','Informe o WhatsApp completo, com DDD. Ex.: (41) 99999-1234.');
   const taken=await backend.rpc('fenie_phone_taken',{p_phone:phone});
-  if(taken&&!taken.error&&taken.data===true)throw new Error('Este telefone já tem cadastro. Entre com ele e sua senha, ou fale com a Fenié.');
+  if(taken&&!taken.error&&taken.data===true)throw fieldError('phone','Este telefone já tem cadastro. Entre com ele e sua senha, ou fale com a Fenié.');
   const result=checked(await backend.auth.signUp({email:get('email'),password:String(data.get('password')||''),options:{emailRedirectTo:__AUTH_SITE_URL__,data:{application:'fenie_portal',name:get('name'),salon:get('salon'),phone:get('phone')}}}));
   if(result.session){await syncAccount(true);}else showModal('Confirme seu e-mail','<p>Confira sua caixa de entrada para confirmar o endereço e depois entre no portal. Se o e-mail já estiver cadastrado, use a recuperação de senha.</p><a class="btn primary" href="#/entrar">Voltar para entrar</a>');return;
  }
@@ -432,7 +439,7 @@ document.addEventListener('submit',async event=>{
  }
  if(kind==='address'&&session?.role==='client'){
   const a={user_id:session.clientId};for(const n of ['label','street','district','city','uf','cep','complement'])a[n]=get(n);a.uf=a.uf.toUpperCase();a.cep=String(a.cep||'').replace(/\D/g,'');a.street=String(a.street||'').trim().replace(/,$/,'');
-  if(!/^[0-9]{8}$/.test(a.cep)){form.querySelector('[name="cep"]')?.focus?.();throw new Error('Confira o CEP: informe os 8 dígitos antes de salvar o endereço.');}
+  if(!/^[0-9]{8}$/.test(a.cep)){form.querySelector('[name="cep"]')?.focus?.();throw fieldError('cep','Confira o CEP: informe os 8 dígitos antes de salvar o endereço.');}
   const id=form.dataset.id;const q=id?backend.from('fenie_addresses').update(a).eq('id',id):backend.from('fenie_addresses').insert(a);
   const saved=checked(await q.select().single());state.checkout.addressId=saved.id;persist();await syncAccount();modal.close();toast('Endereço salvo.');return;
  }
@@ -461,7 +468,7 @@ document.addEventListener('submit',async event=>{
   else checked(await backend.from('fenie_products').insert({id,...row,sort_order:Math.max(0,...state.products.map(p=>p.sort_order||0))+1}).select().single());
   await syncAccount();modal.close();toast(existing?'Produto atualizado.':'Produto cadastrado.');return;
  }
- }catch(e){error(form,friendly(e));if(!form.isConnected)toast(friendly(e));}
+ }catch(e){error(form,friendly(e),errorField(e));if(!form.isConnected)toast(friendly(e));}
  finally{delete form.dataset.busy;setBusy(form,false);}
 });
 document.addEventListener('change',async event=>{
@@ -478,7 +485,7 @@ document.addEventListener('change',async event=>{
  if(el.dataset.feature&&session?.role==='admin'){try{checked(await backend.from('fenie_products').update({featured:el.checked}).eq('id',el.dataset.feature).select().single());await syncAccount();toast('Destaque atualizado.');}catch(e){el.checked=!el.checked;toast(friendly(e));}}
 
 });
-document.addEventListener('input',event=>{if(event.target.id==='orderNotes')state.checkout.notes=event.target.value;
+document.addEventListener('input',event=>{clearFieldError(event.target);if(event.target.id==='orderNotes')state.checkout.notes=event.target.value;
  if(event.target.dataset?.cep!==undefined){fillByCep(event.target);return;}
  if(event.target.name==='q'){const form=event.target.closest?.('[data-form]');if(form&&LIVE_FILTERS[form.dataset.form]){clearTimeout(liveFilterTimer);liveFilterTimer=setTimeout(()=>applyLiveFilter(form,'q'),250);}}const counter=event.target.dataset?.count&&document.getElementById(event.target.dataset.count);if(counter)counter.textContent=event.target.value.length;});
 document.addEventListener('click',async event=>{
@@ -551,7 +558,7 @@ document.addEventListener('click',event=>{const link=event.target.closest?.('a.p
  const img=link.querySelector('img');if(img)img.style.viewTransitionName='product-hero';},true);
 document.addEventListener('click',event=>{if(event.target===modal&&typeof HTMLDialogElement!=='undefined'&&!('closedBy' in HTMLDialogElement.prototype))modal.close();});
 document.addEventListener('click',event=>{const link=event.target.closest('a[href="#main"]');if(link){event.preventDefault();document.querySelector('#main')?.focus();}});
-root.innerHTML='<main class="content"><p role="status">Carregando o Portal Fenié…</p></main>';
+root.innerHTML='<main class="content skeleton-page" aria-busy="true"><p class="visually-hidden" role="status">Carregando o Portal Fenié…</p><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-search"></div><div class="sk-grid">'+'<div class="sk-card"><div class="sk sk-photo"></div><div class="sk sk-line short"></div><div class="sk sk-line"></div><div class="sk sk-btn"></div></div>'.repeat(6)+'</div></main>';
 backend.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryMode=true;if(!emailLink&&['SIGNED_OUT','PASSWORD_RECOVERY'].includes(event))setTimeout(()=>syncAccount().catch(()=>{}),0);});
 if(emailLink)emailLinkScreen();else syncAccount().catch(()=>{});
 })();
