@@ -51,7 +51,7 @@ async function syncAccount(redirect=false){
   if(version!==syncVersion)return;
   state.products=rows;state.clients=profiles.map(c=>({...c,addresses:addresses.filter(a=>a.user_id===c.id)}));
   state.orders=orders.reverse().map(o=>({...o,clientId:o.user_id,date:dateLabel(o.created_at),payment:payment(o.payment_method,o.installments),adminNote:notes.find(n=>n.order_id===o.id)?.note||'',events:o.events.map(e=>({...e,date:dateLabel(e.date),text:e.text.startsWith('Situação atualizada: ')?'Situação atualizada: '+(statusNames[e.text.slice(21)]||e.text.slice(21)):e.text}))}));
-  readDraft();loading=false;lastSync=Date.now();
+  readDraft();if(session?.role==='client'){const gone=pruneCart();if(gone)setTimeout(()=>toast(gone===1?'Um item do seu pedido saiu do catálogo e foi retirado.':gone+' itens do seu pedido saíram do catálogo e foram retirados.'),0);}loading=false;lastSync=Date.now();
   if(recoveryMode&&user){go('/nova-senha');return;}
   if(redirect&&session){go(session.role==='admin'?'/admin':client().status==='approved'?'/cliente':'/cliente/aguardando');return;}
   render();
@@ -64,7 +64,9 @@ function friendly(e){const text=e?.message||'Não foi possível concluir. Tente 
  if(/phone not confirmed/i.test(text))return 'Seu acesso por telefone precisa ser revisado pela Fenié.';
  if(/email not confirmed/i.test(text))return 'Confirme seu e-mail antes de entrar.';
  if(/rate limit/i.test(text))return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
- if(/fetch|network/i.test(text))return 'Confira sua conexão e tente novamente.';
+ if(/fetch|network|load failed/i.test(text))return 'Confira sua conexão e tente novamente.';
+ if(/jwt|token.*expired|refresh token|session.*(missing|expired)|not authenticated/i.test(text))return 'Sua sessão expirou. Saia e entre novamente para continuar.';
+ if(/invalid input|syntax|violates|duplicate key|permission denied|unexpected|undefined|null value|internal server|bad request|timeout|^error\b/i.test(text))return 'Não foi possível concluir agora. Tente novamente; se continuar, fale com a Fenié pelo WhatsApp.';
  return text;
 }
 async function signOut(){syncVersion++;checked(await backend.auth.signOut());session=null;state=makeState();await syncAccount();go('/entrar');}
@@ -164,7 +166,8 @@ function catalogPage(savedOnly=false,publicView=false){
 }
 function itemSnapshot(id,quantity){const m=variant(id);return m?{productId:m.p.id,variantId:id,name:m.p.name,brand:m.p.brand,volume:m.v.label,size:m.p.size,sku:m.v.sku,price:m.v.price,quantity}:null;}
 function cartItems(){return Object.entries(state.cart).map(([id,q])=>itemSnapshot(id,q)).filter(Boolean);}
-function cartCount(){return Object.values(state.cart).reduce((n,q)=>n+q,0);}
+function cartCount(){return cartItems().reduce((n,i)=>n+i.quantity,0);}
+function pruneCart(){if(!state.products.length)return 0;const stale=Object.keys(state.cart).filter(id=>!itemSnapshot(id,1));for(const id of stale)delete state.cart[id];if(stale.length)persist();return stale.length;}
 function cartTotal(){return cartItems().reduce((n,i)=>n+i.price*i.quantity,0);}
 function cartPage(){
  const items=cartItems();if(!items.length)return heading('SEU PEDIDO','Tudo começa com uma escolha.','Adicione os produtos da rotina do salão.')+'<section class="card empty">'+icon('bag')+'<h2>Seu pedido está vazio.</h2><a class="btn primary" href="#/cliente/catalogo">Explorar catálogo →</a></section>';
@@ -179,7 +182,7 @@ function checkoutPage(){
 }
 function orderFilters(){return '<div class="filterbar"><select class="filter-select" data-status-filter aria-label="Filtrar pedidos por situação"><option value="">Todas as situações</option><option value="unsent" '+(filters.status==='unsent'?'selected':'')+'>Não enviados pelo WhatsApp</option>'+Object.entries(statusNames).map(([v,l])=>'<option value="'+v+'" '+(filters.status===v?'selected':'')+'>'+l+'</option>').join('')+'</select></div>';}
 function customerOrders(){return heading('HISTÓRICO DO SALÃO','Meus pedidos.','Acompanhe cada etapa e monte a próxima reposição.','<a class="btn primary" href="#/cliente/catalogo">Novo pedido +</a>')+orderFilters()+'<section class="card">'+orderRows(filterOrders(state.orders.filter(o=>o.clientId===client().id)))+'</section>';}
-function messageFor(o){const c=state.clients.find(c=>c.id===o.clientId);return ['Olá! Registrei uma solicitação no Portal Fenié.','','Pedido: '+o.id,'Salão: '+c.salon,'Contato: '+c.name,'',...o.items.flatMap(i=>[i.quantity+' × '+i.name+' · '+i.volume,'SKU: '+i.sku+' · Unitário: '+money(i.price),'Subtotal: '+money(i.price*i.quantity),'']),'Total dos produtos: '+money(orderTotal(o)),'Forma de pagamento: '+o.payment,'','Entrega: '+(o.address?.street?o.address.street+' · '+o.address.city+'/'+o.address.uf:'confirmar endereço do cadastro com a equipe'),...(o.notes?['Observações: '+o.notes]:[]),'','Gostaria de confirmar disponibilidade, frete e condições comerciais.'].join('\n');}
+function messageFor(o){const c=state.clients.find(c=>c.id===o.clientId);return ['Olá! Registrei uma solicitação no Portal Fenié.','','Pedido: '+o.id,'Salão: '+c.salon,'Contato: '+c.name,'',...o.items.map(i=>'• '+i.quantity+'× '+i.name+(i.volume&&!i.name.includes(i.volume)?' · '+i.volume:'')+' ('+i.sku+') — '+money(i.price*i.quantity)),'','Total dos produtos: '+money(orderTotal(o)),'Forma de pagamento: '+o.payment,'','Entrega: '+(o.address?.street?o.address.street+' · '+o.address.city+'/'+o.address.uf:'confirmar endereço do cadastro com a equipe'),...(o.notes?['Observações: '+o.notes]:[]),'','Gostaria de confirmar disponibilidade, frete e condições comerciais.'].join('\n');}
 function orderDetail(id,admin=false){
  const o=state.orders.find(o=>o.id===id&&(admin||o.clientId===client().id));if(!o)return notFound();
  const c=state.clients.find(c=>c.id===o.clientId),success=newOrderId===o.id&&!admin?'<section class="success-head"><p class="eyebrow">ÚLTIMO PASSO</p><h2>Agora é só enviar pelo WhatsApp.</h2><p>Seu pedido '+C(o.id)+' foi salvo. Ele é realizado assim que você envia a mensagem para o nosso atendimento no WhatsApp.</p>'+waLink(o,'Enviar para o WhatsApp ↗','btn primary wa-cta')+'</section>':'';
@@ -420,7 +423,8 @@ document.addEventListener('submit',async event=>{
   const payload={items,addressId:state.checkout.addressId==='equipe'?'':state.checkout.addressId,method:state.checkout.method,installments:Number(state.checkout.installments),notes:state.checkout.notes};
   const key=draftKey()+'.request',serialized=JSON.stringify(payload);let request;try{request=JSON.parse(localStorage.getItem(key));}catch{}
   if(request?.serialized!==serialized)request={serialized,id:crypto.randomUUID()};localStorage.setItem(key,JSON.stringify(request));
-  const id=checked(await backend.rpc('fenie_place_order',{p_input:{...payload,requestId:request.id}}));
+  let id;try{id=checked(await backend.rpc('fenie_place_order',{p_input:{...payload,requestId:request.id}}));}
+  catch(e){if(/indispon/i.test(e?.message||'')){await syncAccount();throw new Error('Um produto do seu pedido acabou de sair do catálogo. Atualizamos sua seleção: confira e registre novamente.');}throw e;}
   state.cart={};state.checkout.notes='';persist();localStorage.removeItem(key);await syncAccount();newOrderId=id;go('/cliente/pedidos/'+id);return;
  }
  if(kind==='profile'&&session?.role==='client'){

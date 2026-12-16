@@ -338,3 +338,33 @@ test('pedido sem endereço cadastrado segue para a equipe confirmar a entrega',a
  await e.submit('checkout',{address:'equipe',payment:'pix',installments:'2',notes:''});
  const call=e.calls.find(c=>c[0]==='fenie_place_order');assert.ok(call);assert.equal(call[1].p_input.addressId,'');
 });
+test('itens que saíram do catálogo somem do carrinho e não contam no total',async()=>{
+ const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ e.api.getState().cart={v1:2,'variante-oculta':3};
+ e.context.location.hash='#/cliente/carrinho';e.api.render();assert.match(e.root.innerHTML,/Pedido · 2/);assert.doesNotMatch(e.root.innerHTML,/Pedido · 5/);
+ e.rows.fenie_products[0].active=false;e.rows.fenie_products=e.rows.fenie_products.filter(p=>p.active);await e.api.syncAccount();
+ assert.equal(Object.keys(e.api.getState().cart).length,0);
+});
+test('produto que sai do catálogo durante a finalização gera aviso claro',async()=>{
+ const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ e.api.getState().cart={v1:1};const backend=e.context.createClient();backend.rpc=async(name,p)=>{e.calls.push([name,p]);return {error:{message:'Produto indisponível.'}}};
+ e.context.location.hash='#/cliente/finalizar';e.api.render();
+ const err=await e.submit('checkout',{address:'a1',payment:'pix',installments:'2',notes:''});
+ assert.match(err.textContent,/acabou de sair do catálogo/);
+});
+test('erro técnico em inglês aparece em português para o salão',async()=>{
+ const e=environment();await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ e.api.getState().cart={v1:1};const backend=e.context.createClient();
+ backend.rpc=async()=>({error:{message:'invalid input syntax for type integer: "abc"'}});e.context.location.hash='#/cliente/finalizar';e.api.render();
+ let err=await e.submit('checkout',{address:'a1',payment:'pix',installments:'2',notes:''});
+ assert.match(err.textContent,/Não foi possível concluir agora/);assert.doesNotMatch(err.textContent,/invalid input/);
+ backend.rpc=async()=>({error:{message:'JWT expired'}});err=await e.submit('checkout',{address:'a1',payment:'pix',installments:'2',notes:'x'});
+ assert.match(err.textContent,/Sua sessão expirou/);
+});
+test('mensagem do WhatsApp usa uma linha por item',async()=>{
+ const e=environment();e.rows.fenie_orders=[{id:'FEN-00000077',user_id:'client-1',created_at:'2026-12-16T12:00:00Z',status:'waiting',payment_method:'pix',installments:1,items:[{productId:'p1',variantId:'v1',name:'Produto',volume:'20 Vol',sku:'SKU',price:4250,quantity:2}],address:{},notes:'',events:[]}];
+ await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ e.context.location.hash='#/cliente/pedidos/FEN-00000077';e.api.render();
+ const href=decodeURIComponent((e.root.innerHTML.match(/href="https:\/\/wa\.me\/[^"]*text=([^"]*)"/)||[])[1]||'');
+ assert.match(href,/• 2× Produto · 20 Vol \(SKU\) — R\$\s?85,00/);assert.doesNotMatch(href,/Unitário:/);assert.match(href,/confirmar endereço do cadastro/);
+});
