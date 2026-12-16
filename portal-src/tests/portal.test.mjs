@@ -331,3 +331,10 @@ test('produto inexistente mostra aviso e vitrine de marcas leva ao catálogo fil
  const b={dataset:{action:'brand-open',brand:'GLYNETT'}};b.closest=sel=>sel==='[data-action]'?b:null;await e.clickAll(b);
  e.context.location.hash='#/cliente/catalogo';e.api.render();assert.match(e.root.innerHTML,/brand-banner/);assert.match(e.root.innerHTML,/Máscara Glynett/);assert.doesNotMatch(e.root.innerHTML,/Máscara Nutrição/);
 });
+test('pedido sem endereço cadastrado avisa e não chama o banco',async()=>{
+ const e=environment();e.rows.fenie_addresses=[];await e.ready();await e.submit('login',{identifier:'cliente@example.invalid',password:'teste'},{role:'client'});
+ e.api.getState().cart={v1:1};e.context.location.hash='#/cliente/finalizar';e.api.render();
+ assert.match(e.root.innerHTML,/Falta só o endereço de entrega/);assert.match(e.root.innerHTML,/data-action="address-open"/);
+ const err=await e.submit('checkout',{payment:'pix',installments:'2',notes:''});
+ assert.match(err.textContent,/Cadastre o endereço de entrega/);assert.ok(!e.calls.some(c=>c[0]==='fenie_place_order'));
+});
