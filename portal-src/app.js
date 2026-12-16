@@ -548,7 +548,8 @@ document.addEventListener('click',async event=>{
 document.addEventListener('click',event=>{const a=event.target.closest?.('[data-wa-order]');if(!a||session?.role!=='client')return;const o=state.orders.find(o=>o.id===a.dataset.waOrder);if(!o||o.whatsapp_sent_at)return;o.whatsapp_sent_at=new Date().toISOString();backend.rpc('fenie_mark_whatsapp',{p_id:o.id}).then(r=>{if(r?.error)o.whatsapp_sent_at=null;}).catch(()=>{o.whatsapp_sent_at=null;});});
 const calmMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function swapView(){render();window.scrollTo(0,0);}
-window.addEventListener('hashchange',()=>{
+let enterTimer;function markEnter(){const de=document.documentElement;if(!de?.dataset)return;de.dataset.enter='1';clearTimeout(enterTimer);enterTimer=setTimeout(()=>delete de.dataset.enter,900);}
+window.addEventListener('hashchange',()=>{markEnter();
  const focusMain=()=>document.querySelector('#main')?.focus({preventScroll:true});
  if(!document.startViewTransition||calmMotion()){swapView();focusMain();return;}
  const t=document.startViewTransition(swapView);t.finished.finally(focusMain);
@@ -560,5 +561,5 @@ document.addEventListener('click',event=>{if(event.target===modal&&typeof HTMLDi
 document.addEventListener('click',event=>{const link=event.target.closest('a[href="#main"]');if(link){event.preventDefault();document.querySelector('#main')?.focus();}});
 root.innerHTML='<main class="content skeleton-page" aria-busy="true"><p class="visually-hidden" role="status">Carregando o Portal Fenié…</p><div class="sk sk-title"></div><div class="sk sk-line"></div><div class="sk sk-search"></div><div class="sk-grid">'+'<div class="sk-card"><div class="sk sk-photo"></div><div class="sk sk-line short"></div><div class="sk sk-line"></div><div class="sk sk-btn"></div></div>'.repeat(6)+'</div></main>';
 backend.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')recoveryMode=true;if(!emailLink&&['SIGNED_OUT','PASSWORD_RECOVERY'].includes(event))setTimeout(()=>syncAccount().catch(()=>{}),0);});
-if(emailLink)emailLinkScreen();else syncAccount().catch(()=>{});
+markEnter();if(emailLink)emailLinkScreen();else syncAccount().catch(()=>{});
 })();

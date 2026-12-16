@@ -144,3 +144,115 @@ input:user-invalid,select:user-invalid,textarea:user-invalid{border-color:#a1473
 .field-error{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;color:#a1473a;font-size:0.8125rem;font-weight:600}
 .field-error::before{content:"!";display:inline-grid;place-items:center;flex:0 0 18px;height:18px;border-radius:50%;background:#a1473a;color:#fff;font-size:0.75rem}
 [aria-invalid="true"]{border-color:#a1473a!important;background-color:#fff7f5}
+
+/* =====================================================================
+   ATELIÊ FENIÉ — camada visual editorial (frontend-design)
+   Marfim de papel, marinho tinta, dourado champanhe. Didone nos títulos,
+   Figtree no texto. Só cor, tipo, textura, luz e movimento: o layout
+   e as regras de celular acima continuam valendo.
+   ===================================================================== */
+@font-face{font-family:"Figtree";src:url("fonts/figtree.woff2") format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Bodoni Moda";src:url("fonts/bodoni-500.woff2") format("woff2");font-weight:400 500;font-style:normal;font-display:swap}
+@font-face{font-family:"Bodoni Moda";src:url("fonts/bodoni-600.woff2") format("woff2");font-weight:600 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Bodoni Moda";src:url("fonts/bodoni-500-italic.woff2") format("woff2");font-weight:400 700;font-style:italic;font-display:swap}
+:root{--serif:"Bodoni Moda",Didot,"Bodoni 72",Georgia,serif;--sans:"Figtree","Segoe UI",system-ui,sans-serif;
+ --ivory:#fbf8f1;--paper:#f4efe4;--champagne:#d9c08f;--gold-deep:#8a6a36;--ink-2:#13283a;--hair:#e3dccd;
+ --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+ --shadow-soft:0 1px 2px #0b1b270a,0 10px 30px -18px #0b1b2738;--shadow-lift:0 2px 6px #0b1b2712,0 22px 44px -22px #0b1b2752;--ring:0 0 0 3px #d9c08f8c}
+::selection{background:#d9c08f66;color:var(--ink)}
+body{background:var(--grain),radial-gradient(1200px 520px at 92% -8%,#efe3c873,transparent 62%),var(--paper);font-family:var(--sans);font-feature-settings:"ss01","cv11";-webkit-font-smoothing:antialiased}
+h1,h2,.hero-panel h2,.stat .value{font-family:var(--serif);font-weight:500;letter-spacing:-.015em}
+h1 em,h2 em,.hero-panel em{font-style:italic;color:var(--gold-deep)}
+.page-title h1{line-height:1.04}
+:focus-visible{outline:none;box-shadow:var(--ring)!important;border-radius:10px}
+
+/* Etiqueta com fio dourado */
+.eyebrow{color:var(--gold-deep);letter-spacing:.2em;display:inline-flex;align-items:center;gap:10px}
+.page-title .eyebrow::before,.section-title .eyebrow::before{content:"";width:26px;height:1px;background:linear-gradient(90deg,var(--champagne),var(--gold-deep))}
+
+/* Barra lateral: veludo marinho com filete champanhe */
+.sidebar{background:radial-gradient(420px 320px at 0% 0%,#1c3a52 0%,transparent 70%),linear-gradient(180deg,#0d2131,#091722);box-shadow:inset -1px 0 #d9c08f33}
+.side-nav a{color:#c9d2cf;transition:background .2s,color .2s}
+.side-nav a:hover{background:#ffffff08;color:#f1e6cf}
+.side-nav a.active{background:linear-gradient(90deg,#d9c08f1f,#d9c08f05);color:#ecd7a8;box-shadow:inset 3px 0 var(--champagne)}
+.side-caption{color:#bfa676!important;letter-spacing:.28em}
+
+/* Topo translúcido */
+.app-head{position:sticky;top:0;z-index:30;background:#fbf8f1d9;backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid transparent;border-image:linear-gradient(90deg,transparent,#d9c08f80,transparent) 1}
+
+/* Superfícies */
+.card,.stat,.brand-grid,.brand-banner,.pdp-help{background:var(--ivory);border-color:var(--hair);box-shadow:var(--shadow-soft)}
+.stat{position:relative;overflow:hidden}.stat::after{content:"";position:absolute;left:20px;bottom:0;width:34px;height:2px;background:var(--champagne)}
+.stat .value{font-size:2.25rem;font-weight:500}
+
+/* Destaque da página inicial: noite de ateliê */
+.hero-panel{background:var(--grain),radial-gradient(520px 300px at 85% 20%,#d9c08f40,transparent 65%),radial-gradient(600px 400px at 0% 100%,#1f4058,transparent 60%),#0b1b27;border:1px solid #d9c08f40;color:#efe8da;box-shadow:var(--shadow-lift)}
+.hero-panel h2{color:#fbf6ea}.hero-panel em{color:var(--champagne)}
+.hero-panel .eyebrow{color:var(--champagne)}.hero-panel p{color:#c9cfca}
+.hero-panel .btn.primary{background:linear-gradient(180deg,#e6cf9f,#cfb27a);border-color:#e7d3a8;color:#0b1b27;box-shadow:0 8px 24px -10px #d9c08f99}
+.hero-panel .btn.primary:hover{background:linear-gradient(180deg,#efdcb2,#d8bd88)}
+
+/* Botões */
+.btn{border-radius:999px;border-color:var(--hair);background:var(--ivory);transition:transform .15s,box-shadow .2s,background .2s,border-color .2s}
+.btn:hover{border-color:#cdbb95}
+.btn.primary{background:linear-gradient(180deg,#16314a,#0b1b27);border-color:#0b1b27;color:#fbf6ea;box-shadow:inset 0 1px #ffffff1f,0 8px 20px -12px #0b1b27b3}
+.btn.primary:hover{background:linear-gradient(180deg,#1b3a57,#0f2434)}
+.btn:active{transform:translateY(1px)}
+.btn.primary.danger{background:#8f4a3e;border-color:#8f4a3e}
+
+/* Campos */
+input,select,textarea{background:var(--ivory);border-color:var(--hair);transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:#c9ad78;box-shadow:var(--ring)}
+.search-input{border-radius:999px}
+
+/* Categorias */
+.chip{background:var(--ivory);border-color:var(--hair);transition:border-color .2s,background .2s}
+.chip:hover{border-color:#c9ad78}
+.chip.active{background:#0b1b27;border-color:#0b1b27;color:#f1dfb6}
+.chip span{color:inherit;opacity:.65}
+
+/* Cartão de produto: luz de estúdio */
+.product{background:var(--ivory);border-color:var(--hair);border-radius:18px;box-shadow:var(--shadow-soft);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.product:hover{transform:translateY(-4px);box-shadow:var(--shadow-lift)}
+.product .photo{background:radial-gradient(70% 80% at 50% 38%,#fdfbf6 0%,#f1ebdf 62%,#e8e0d0 100%);position:relative}
+.product .photo::after{content:"";position:absolute;left:22%;right:22%;bottom:14px;height:10px;border-radius:50%;background:radial-gradient(closest-side,#0b1b2722,transparent)}
+.product .photo img{position:relative;z-index:1;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.product:hover .photo img{transform:scale(1.045)}
+.product .price,.pdp-price .price{font-family:var(--serif);font-weight:600;letter-spacing:-.01em}
+.product h3 a{text-decoration:none}
+.save-btn{background:#fbf8f1e6;backdrop-filter:blur(4px);border-color:var(--hair)}
+.save-btn[aria-pressed="true"]{color:var(--gold-deep);border-color:var(--champagne)}
+
+/* Página do produto */
+.pdp-photo{background:radial-gradient(70% 70% at 50% 40%,#fffdf8,#efe8da 70%,#e6dccb);border-color:var(--hair);box-shadow:var(--shadow-soft)}
+.pdp-info h1{font-family:var(--serif);font-weight:500;letter-spacing:-.02em}
+.pdp-price .price{font-size:2.5rem}
+.option-chip{background:var(--ivory);border-color:var(--hair);border-radius:14px}
+.option-chip.active,.option-chip:has(input:checked){border-color:#0b1b27;background:#fff;box-shadow:inset 0 0 0 1px #0b1b27,0 6px 16px -10px #0b1b2766}
+.pdp-help{background:linear-gradient(135deg,#f3ead7,#efe6d4)}
+
+/* Marcas */
+.brand-card{background:var(--ivory)}
+.brand-card:hover{background:#fffdf8}
+.brand-dark,.brand-banner.brand-dark{background:var(--grain),radial-gradient(260px 160px at 80% 10%,#d9c08f33,transparent 70%),#0b1b27!important}
+
+/* Menu do celular */
+.mobile-nav{background:#fbf8f1e6;backdrop-filter:saturate(1.4) blur(12px);border-top:1px solid var(--hair)}
+.mobile-nav a.active{color:#0b1b27;background:linear-gradient(180deg,#f1e4c6,#ead9b5)}
+
+/* Login */
+.auth-story{background:var(--grain),radial-gradient(560px 360px at 100% 0%,#d9c08f38,transparent 65%),radial-gradient(500px 400px at 0% 100%,#1f4058,transparent 60%),#0b1b27}
+
+/* Entrada da página: só ao trocar de tela, nunca ao digitar ou adicionar itens */
+@keyframes atelier-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+html[data-enter] .content>.page-title,html[data-enter] .content>.hero-panel,html[data-enter] .catalog-grid>*,html[data-enter] .brand-grid>*,html[data-enter] .stats>*{animation:atelier-rise .55s cubic-bezier(.2,.8,.2,1) both}
+html[data-enter] .catalog-grid>:nth-child(2),html[data-enter] .brand-grid>:nth-child(2),html[data-enter] .stats>:nth-child(2){animation-delay:.05s}
+html[data-enter] .catalog-grid>:nth-child(3),html[data-enter] .brand-grid>:nth-child(3),html[data-enter] .stats>:nth-child(3){animation-delay:.1s}
+html[data-enter] .catalog-grid>:nth-child(4),html[data-enter] .brand-grid>:nth-child(4),html[data-enter] .stats>:nth-child(4){animation-delay:.15s}
+html[data-enter] .catalog-grid>:nth-child(5),html[data-enter] .brand-grid>:nth-child(5){animation-delay:.2s}
+html[data-enter] .catalog-grid>:nth-child(6),html[data-enter] .brand-grid>:nth-child(6){animation-delay:.25s}
+html[data-enter] .catalog-grid>:nth-child(n+7),html[data-enter] .brand-grid>:nth-child(n+7){animation-delay:.3s}
+@media (prefers-reduced-motion:reduce){html[data-enter] *{animation:none!important}.product,.product .photo img,.btn{transition:none}.product:hover{transform:none}}
+@media (hover:none){.product:hover{transform:none;box-shadow:var(--shadow-soft)}.product:hover .photo img{transform:none}}
+@media(max-width:760px){.pdp-price .price{font-size:2rem}.stat .value{font-size:1.875rem}}
+@media(max-width:760px){.app-head{background:var(--grain),radial-gradient(260px 120px at 100% 0%,#d9c08f2e,transparent 70%),#0b1b27;backdrop-filter:none;border:0;border-image:none;box-shadow:0 1px 0 #d9c08f33}}
